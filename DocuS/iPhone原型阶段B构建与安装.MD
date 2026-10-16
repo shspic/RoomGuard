@@ -1,0 +1,81 @@
+# iPhone 原型阶段 B 构建与安装
+
+2026-10-16，依据 SRC-007、SRC-008。目标为用户的 iPhone 14 Pro Max / iOS 18.1，Windows 开发、普通 Apple ID、每周可接触电脑续签。长期完整 V2.0 与既有业务源码保留。本说明给出当前工程用法；总进度及实际检查轮次只在 [执行动态文档](执行动态文档.MD) 维护。
+
+## 当前能够证明什么
+
+已在 Windows 生成现有 Flutter 工程的 iOS 平台并恢复依赖，新增原生录音与独立本地界面源码、云构建与打包检查。当前没有云端 Xcode 日志、IPA、签名、安装或真实录音证据；相应功能全部待验证。
+
+GitHub 目标为 [shspic/RoomGuard](https://github.com/shspic/RoomGuard)。用户重新配置连接后，API 确认当前账户 shspic、仓库 Private、pull/push/admin 权限，且首次 `.gitignore` 实际写入成功。先前 404 保留为授权未同步时的原始失败，没有重复创建仓库。当前没有 Billing/预算读取接口，没有触发云作业。
+
+## 仓库访问与构建前计费核查
+
+1. 仓库读写已解除，本轮不用再次重新配置。首次写入前仓库为空，后续提交保留已有远程对象，使用分支头校验而不是强制覆盖。
+2. 用户亲自在 [Billing and licensing](https://github.com/settings/billing) 确认 Free、Actions 0/2000 分钟、存储 0/0.5GB、计费 0 美元。该事实来源为用户界面核查，没有伪称 Agent 读取了账单 API。
+3. 用户确认 Actions 预算 0.00 美元、页面显示 Usage blocked，且要求保留原设置，不提高、删除或启用付费。该阻塞字样不能证明免费 macOS 可以启动，也不能只凭它断定免费额度必然不可用。官方预算文档将预算和包含额度区分，但没有解释此账户的全部运行资格；当前工具缺少相应账户/设置读取接口。
+4. 当前只提交本地源码与手动工作流，不触发作业。首次构建前需从仓库 Actions 页与账单阻塞提示核实是否允许包含额度作业；没有依据时保持待验证。若实际提示阻止免费作业，记录原文后停止，不调整预算或换付费运行器。
+5. 免费替代优先考察 Codemagic 个人免费 macOS M2 配额，或已有可借用 Mac。前者须先由本人确认当前账户免费资格、硬限额与不启用付费，单独授权连接新平台后只构建 unsigned；后者无需购机，但需真实可用资源。两者都不在当前自动开通。
+
+依据为 [GitHub Actions 计费](https://docs.github.com/en/billing/concepts/product-billing/github-actions)、[预算与包含额度告警区别](https://docs.github.com/en/billing/concepts/budgets-and-alerts)、[预算设置](https://docs.github.com/en/billing/how-tos/set-up-budgets)、[修改已安装应用](https://docs.github.com/en/apps/using-github-apps/reviewing-and-modifying-installed-github-apps) 和 [Codemagic 当前定价](https://docs.codemagic.io/billing/pricing/)。Private 不是免费保证；标准 macOS 也消耗包含额度。工作流 checkbox、超时和短保留期不能替代账单硬控制，本轮不会把零美元改成正预算来解除提示。
+
+## 工程与构建版本
+
+- 工程仍为 `apps/mobile`，没有重复创建另一个 Flutter 项目。
+- 专用入口为 `apps/mobile/lib/monitor_main.dart`。既有 `lib/main.dart` 是历史业务主控，只有一处新 SDK 提示的等价语法修正。
+- Flutter 3.47.7 / Dart 3.13.5，commit `abaf9c523780a608bd46686fd5e53740a07077f8`。云端从 Flutter 官方仓库的版本标签读取，并核对完整 commit；不随 latest 更新。
+- 使用 GitHub 标准 `macos-15` arm64，Xcode 16.4 路径固定。最低 iOS 15.0，目标 18.1；SDK 版本较高不代表最低系统必须升级。若 runner 移除指定 Xcode，构建明确失败后重评，不静默换版本。
+- GitHub 官方 Actions 使用完整 commit 固定，checkout 凭据不保留，权限限 contents read。工作流只手动触发，没有 push、PR、定时或重试触发，没有 larger/self-hosted/付费运行器配置。
+- 单次 25 分钟上限，同一工作流新作业取消旧作业，不启用依赖缓存；产物保留 1 天。超时仍会消耗已发生用量。
+
+运行器工具依据为 [macOS 15 arm64 镜像说明](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md)，标准与较大运行器区别见 [GitHub 托管运行器](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)。这些文档核实不等于本项目已经云构建。
+
+## 运行一次云编译
+
+仓库权限与计费事实解除后，推送经检查的产品源码、锁文件、iOS 工程及 `tools/ci`、`.github/workflows/ios-prototype.yml`。保留远程已有文件，不用强制覆盖。项目 `.gitignore` 排除 SDK、证据、数据库、录音、签名文件和构建产物；上传前仍核对实际文件清单。
+
+在仓库 Actions 选择“iPhone 原型 · 未签名 Release”，点击 Run workflow，核实勾选项后运行一次。当前工具没有手动 dispatch 调用；若连接仍不具备触发能力，此单次点击由本人完成。将运行页 URL 回传即可读取已暴露的作业日志，无需凭据。
+
+作业按顺序执行：记录系统/Xcode/SDK、下载并核对 Flutter commit、打包拒绝用例、编译并运行纯 Swift 分段策略检查、检查 plist、严格恢复 Dart 锁文件、静态分析、界面契约测试、Release iphoneos 构建、平台检查与 IPA 包装。录音不在云端运行，Swift 策略检查也不证明 AVFoundation 运行行为。
+
+云编译使用 `flutter build ios --release --no-codesign --target lib/monitor_main.dart`。随后检查真实 App 的 plist、最低系统和 Mach-O `IOS` 平台，拒绝 arm64 模拟器，再用 macOS ditto 形成 `Payload/Runner.app` 的 IPA。不能将仅有 arm64 或 build 成功当作真机安装证明。
+
+成功时下载 artifact `roomguard-ios-unsigned-运行编号`，其中包含：
+
+- `build.log`，实际完整构建/测试输出与退出码；失败也尽量保存已有日志。
+- `flutter-version.json`，作业中的实际工具信息。
+- `RoomGuard-unsigned.ipa`，未签名真机 Release 候选。
+- `RoomGuard-unsigned.json`，实际字节数、SHA256、源码/Flutter commit、平台及未安装未录音标记。
+
+Windows 下载解压后可以用 `Get-FileHash .\RoomGuard-unsigned.ipa -Algorithm SHA256` 与 JSON 比对。失败时没有 IPA 属正常失败结果；应先修复最早错误，不从日志文件存在推断编译通过。
+
+## Windows 本人签名与 iPhone 安装
+
+1. 从 [Sideloadly 官方网站](https://sideloadly.io/) 获取 Windows 版本，按其当前说明检查 Apple 驱动、iTunes/iCloud 依赖。本项目尚未安装或验证此工具，不默认已有驱动可用。
+2. USB 连接并解锁本人 iPhone，按设备提示信任此电脑。在 Sideloadly 选择本人设备和刚校验的 unsigned IPA，使用普通安装选项。
+3. 本人在本机工具输入普通 Apple ID 并处理所需验证。密码、验证码、会话、证书不进入仓库、GitHub Secrets 或本会话。
+4. 按 iOS 实际提示信任本人开发者，并在设置的隐私与安全性中开启开发者模式、重启确认。开关尚未出现时先完成配对/安装引导，不能用它替代签名。
+5. 首次打开只检查安装、应用名、状态与停止入口，不会自动申请或启动录音。拔掉 USB 后关闭再独立打开一次，记录系统版本、安装/签名日志与错误原文。这才是安装门槛的设备证据。
+
+免费 Personal Team 的 App ID、设备/应用数量和 7 天描述文件限制见 [Apple 账号说明](https://developer.apple.com/help/account/basics/about-your-developer-account)。Sideloadly 的 Windows/免费签名能力为供应商说明，并非 Apple 对该第三方工具的保证。该 IPA 尚未实际签名，免费 Apple ID 与 iOS 18.1 的完整安装链仍待本次用户设备验证。免费方案不适用于常规 TestFlight 分发。
+
+开发者模式依据为 [Apple 官方说明](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)。它不赋予麦克风权限或永久运行权。续签前先停止录音并保留元数据；优先相同账号、相同 App 标识覆盖安装，数据保留需实际验证，不为续签先卸载应用。
+
+## 本地音频实现与边界
+
+`NativeAudioCoordinator` 持有 AVAudioSession、唯一 AVAudioEngine、8 个有界排队槽和串行写入队列，Flutter 使用 `roomguard/audio` 方法通道。开始必须在前台且权限已授予；系统权限通过独立按钮申请。原生收到并写入第一批帧后才进入 recording；超过 5 秒无有效帧、引擎停止或通信状态不明时不继续显示健康录音。
+
+`SegmentedWriter` 按真实帧数精确分配五分钟片段，同一输入 tap 不中途重新启停。压缩文件为 64 kbps AAC/M4A，逻辑小时按每个采集会话的连续片段序号分组，正常完整小时为 12 个完整片。中断后的新会话独立分组，部分文件不伪称完整；容器编码延迟、时钟与真实时间缺口需实测。
+
+`RecordingIndex` 用系统 SQLite 保存片段及事件。录音目录排除云备份，文件采用 completeUnlessOpen，目录/索引采用 completeUntilFirstUserAuthentication。这采用系统文件保护作为首轮实现候选，锁屏下创建新文件与更改保护属性未验证。它不完成原 PRD 的跨平台 AEAD、独立应用口令或全部 SEC-003。
+
+停止会先使本轮回调失效、停止引擎并移除 tap、封存实际帧、释放写入器、停用音频会话。来电、输入路由变化、媒体服务重置、权限丢失、队列拥塞或写入异常均停止并记原因，不无条件自动恢复。异常退出的 writing 行在下次启动标记 recovery_required，不自动假修复或播放可能不完整的容器。
+
+播放仅接受索引中有效封存的文件编号，录音期间拒绝播放，播放停止释放播放器和会话。界面提供复制诊断记录，只含最近状态、最多 200 片索引、30 条事件及时间，不包含音频。导出到本机剪贴板由用户主动点击，没有远程上传路径。
+
+## 真实设备测试
+
+沿用 [阶段 A 的十二项标准](iPhone原型阶段A评估与安装路线.MD)，全部保持待验证。先安装与独立启动，再主动授权，录制 20 秒、手动停止、播放；此步通过后做五分钟与一小时分组，再做锁屏 30 分钟、2 小时、断网、来电、强退、重启和存储异常。
+
+每次记录开始/结束 UTC 与本地时间、设备/系统、源码/产物摘要、输入路由、电池/电源、可用空间、预期/实际文件数量、每片时长及首尾、缺口范围、错误和实际恢复方式。测试前后复制诊断 JSON 保存本机。强退与重启不承诺自动恢复，重开后必须本人点击开始；不为存储异常测试未经确认地占满用户手机或删除已有文件。
+
+没有实际结果时只写待验证。云编译、打包拒绝用例、纯 Swift 策略和合成界面状态测试均不能替代真机录音。完整安全父成果的独立审计和长期 Android/Web/后端/媒体/通知工作继续保留。

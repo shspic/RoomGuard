@@ -1,0 +1,46 @@
+name: iPhone 原型 · 未签名 Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      free_quota_and_budget_confirmed:
+        description: 已确认免费额度可运行、保留零美元预算且当前无 Actions 阻塞
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roomguard-ios-prototype
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    if: ${{ inputs.free_quota_and_budget_confirmed && github.repository == 'shspic/RoomGuard' && github.event.repository.private }}
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      DART_SUPPRESS_ANALYTICS: 'true'
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - name: 读取本次源码
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: 核对工具、检查并编译真实设备版本
+        shell: bash
+        run: bash tools/ci/build_ios.sh
+      - name: 保存真实日志和未签名产物
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: roomguard-ios-unsigned-${{ github.run_id }}
+          path: artifacts/ios/
+          retention-days: 1
+          if-no-files-found: warn
+          include-hidden-files: false

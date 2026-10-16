@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+testpaths = ["tests/api"]
+pythonpath = ["services/api"]
+addopts = "-ra"
