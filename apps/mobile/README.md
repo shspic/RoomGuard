@@ -1,6 +1,6 @@
 # RoomGuard 移动端
 
-当前优先 iPhone 14 Pro Max / iOS 18.1 本机音频原型。源码已接入 iOS 原生模块，尚未得到 macOS 编译、签名、安装和真实录音证据。Windows 界面测试不代替这些步骤。
+当前优先 iPhone 14 Pro Max / iOS 18.1 本机音频原型。2026-10-18 [首次云构建](https://github.com/shspic/RoomGuard/actions/runs/39087894981)已通过 Swift/AVFoundation 的真实 iphoneos Release 编译，未签名 IPA 已下载校验。签名、安装和真实录音仍待验证。
 
 原型入口是 `lib/monitor_main.dart`，旧业务主控 `lib/main.dart` 保留。云构建明确选择原型入口，不以业务主控页面作为录音验收。
 
@@ -10,7 +10,7 @@
 - `ios/Runner/Audio` 为单一原生采集所有者、帧分段、SQLite 索引及分段策略。
 - `ios/Runner/AppDelegate.swift` 负责 Flutter 方法通道，音频资源由原生对象持有。
 - `test/monitor_test.dart` 检查用户主动开始、停止优先、迟到结果、陈旧状态及通信断开。
-- `ios/RunnerTests` 和根目录 `tools/ci/native_policy_tests.swift` 为待 macOS 执行的原生策略检查，不采集音频。
+- 根目录 `tools/ci/native_policy_tests.swift` 的五项分段策略检查已在 macOS 执行通过，不采集音频。`ios/RunnerTests` 的 XCTest 已准备但尚未执行。
 
 ## Windows 检查
 
@@ -29,6 +29,8 @@ Windows 不能编译 Swift/AVFoundation。桌面或 Web 启动不作为录音验
 完整步骤见 [阶段 B 构建与安装](../../DocuS/iPhone原型阶段B构建与安装.MD)。工作流仅手动触发，使用标准 `macos-15`、Xcode 16.4、固定 Flutter commit，25 分钟上限，产物保留 1 天。免费额度勾选项不读取账单，也不提供费用硬停止。
 
 产物为 `RoomGuard-unsigned.ipa` 和摘要 JSON。它未签名，不能直接安装。Windows 使用官方 Sideloadly，由本人本机输入普通 Apple ID、完成签名和 USB 安装；免费期限及续签以实际签名结果为准，账号秘密不进入源码、CI 或聊天。
+
+首次成功产物的本机位置为 `D:\shspic\Project_NO4_RoomGuard\artifacts\ios\R001\RoomGuard-unsigned.ipa`。该目录不进入源码仓库，构建日志、摘要与签名步骤见阶段 B 说明。不必为取得同一产物重新运行 Actions。
 
 ## 录音边界
 
