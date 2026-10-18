@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       free_quota_and_budget_confirmed:
-        description: 已确认免费额度可运行、保留零美元预算且当前无 Actions 阻塞
+        description: 仅尝试免费构建、保留零美元预算；如被阻止则停止，不启用付费
         required: true
         type: boolean
         default: false

@@ -33,7 +33,9 @@ GitHub 目标为 [shspic/RoomGuard](https://github.com/shspic/RoomGuard)。用�
 
 仓库权限与计费事实解除后，推送经检查的产品源码、锁文件、iOS 工程及 `tools/ci`、`.github/workflows/ios-prototype.yml`。保留远程已有文件，不用强制覆盖。项目 `.gitignore` 排除 SDK、证据、数据库、录音、签名文件和构建产物；上传前仍核对实际文件清单。
 
-在仓库 Actions 选择“iPhone 原型 · 未签名 Release”，点击 Run workflow，核实勾选项后运行一次。当前工具没有手动 dispatch 调用；若连接仍不具备触发能力，此单次点击由本人完成。将运行页 URL 回传即可读取已暴露的作业日志，无需凭据。
+2026-10-18 用户截图已显示此工作流、Run workflow 和零次运行，没有可见报错；这只证明工作流页面可用，免费 runner 是否获准调度仍待实际运行。确认框已改为“仅尝试免费构建、保留零美元预算；如被阻止则停止，不启用付费”，不要求用户预先证明尚未执行的构建能成功。
+
+本人决定试运行时，先保持已确认的零美元预算及阻止付费设置，确认账户包含额度仍可用；刷新页面，选择 main，勾选仅免费尝试，再点击菜单内 Run workflow 一次。当前工具没有手动 dispatch 调用，该点击由本人完成，不将截图当作 Agent 自动执行授权。将运行页 URL 回传即可读取日志，无需凭据；如出现账单/额度/预算拦截，保留错误并停止，不改预算或反复重跑。
 
 作业按顺序执行：记录系统/Xcode/SDK、下载并核对 Flutter commit、打包拒绝用例、编译并运行纯 Swift 分段策略检查、检查 plist、严格恢复 Dart 锁文件、静态分析、界面契约测试、Release iphoneos 构建、平台检查与 IPA 包装。录音不在云端运行，Swift 策略检查也不证明 AVFoundation 运行行为。
 
