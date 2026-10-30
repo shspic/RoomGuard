@@ -20,6 +20,7 @@ from .schemas import (
     NewCommand, PairDevice, ReportMessage, SoundEvent, Unbind,
 )
 from .store import Store, audit, digest, identifier
+from .audio import install_audio
 
 
 class BodyLimit:
@@ -120,6 +121,8 @@ def create_app(settings: Settings | None = None, clock=time.time) -> FastAPI:
 
     @app.middleware("http")
     async def safety_headers(request, call_next):
+        if settings.personal_https and request.url.scheme != 'https' and request.url.path != '/health':
+            return JSONResponse({'detail': '请使用私网 HTTPS 地址'}, status_code=400)
         length = request.headers.get("content-length")
         if length:
             try:
@@ -147,9 +150,9 @@ def create_app(settings: Settings | None = None, clock=time.time) -> FastAPI:
         store.rate_limit("login-user:" + body.username.strip().casefold(), now)
         token, csrf, account_id = store.login(body.username, body.password, body.client, now)
         if body.client == "browser":
-            response.set_cookie("rg_session", token, httponly=True, secure=settings.production,
+            response.set_cookie("rg_session", token, httponly=True, secure=settings.production or settings.personal_https,
                                 samesite="strict", max_age=settings.session_seconds, path="/")
-            response.set_cookie("rg_csrf", csrf, httponly=False, secure=settings.production,
+            response.set_cookie("rg_csrf", csrf, httponly=False, secure=settings.production or settings.personal_https,
                                 samesite="strict", max_age=settings.session_seconds, path="/")
             return {"account_id": account_id, "csrf_token": csrf}
         return {"account_id": account_id, "access_token": token, "token_type": "Bearer"}
@@ -172,8 +175,8 @@ def create_app(settings: Settings | None = None, clock=time.time) -> FastAPI:
         with store.tx() as db:
             db.execute(delete(UserSession).where(UserSession.digest == session.digest))
             audit(db, "LOGOUT", clock(), session.account_id)
-        response.delete_cookie("rg_session", path="/", secure=settings.production, samesite="strict")
-        response.delete_cookie("rg_csrf", path="/", secure=settings.production, samesite="strict")
+        response.delete_cookie("rg_session", path="/", secure=settings.production or settings.personal_https, samesite="strict")
+        response.delete_cookie("rg_csrf", path="/", secure=settings.production or settings.personal_https, samesite="strict")
 
     @app.post("/v1/pairings", status_code=201)
     def new_pairing(session=Depends(user)):
@@ -333,6 +336,8 @@ def create_app(settings: Settings | None = None, clock=time.time) -> FastAPI:
         except WebSocketDisconnect:
             pass
 
+    install_audio(app, store, clock, epoch, authenticate, bearer, origin_allowed, receive_message)
+
     def contract():
         if app.openapi_schema:
             return app.openapi_schema
@@ -352,4 +357,9 @@ def create_app(settings: Settings | None = None, clock=time.time) -> FastAPI:
         return schema
 
     app.openapi = contract
+    from pathlib import Path
+    from fastapi.staticfiles import StaticFiles
+    web = Path(__file__).resolve().parents[3] / 'apps' / 'web' / 'dist'
+    if web.is_dir():
+        app.mount('/', StaticFiles(directory=web, html=True), name='web')
     return app

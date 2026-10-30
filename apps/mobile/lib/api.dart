@@ -28,6 +28,7 @@ class GuardApi {
   String? _token;
 
   bool get authenticated => _token != null;
+  String? get accessToken => _token;
 
   Future<Map<String, dynamic>> request(String method, String path,
       [Map<String, dynamic>? body]) async {

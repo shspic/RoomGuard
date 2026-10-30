@@ -12,6 +12,10 @@ build/
 .DS_Store
 *.iml
 *.ipa
+*.apk
+*.keystore
+*.jks
+*.wav
 *.xcarchive/
 *.p12
 *.p8
@@ -31,3 +35,4 @@ artifacts/
 *.sqlite
 *-wal
 *-shm
+DocuS\白话版原始需求.md

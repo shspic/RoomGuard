@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AudioWorkspace } from './audio/AudioWorkspace';
 
 type Device = {
   device_id: string; name: string; platform: string; paired: boolean;
@@ -12,7 +13,7 @@ type GuardEvent = {
   false_positive: boolean; data: { confidence?: number; notification?: string };
 };
 type Command = { command_id: string; action: string; status: string; failure_reason: string | null };
-type Session = { username: string; csrf_token: string };
+type Session = { username: string; csrf_token: string; account_id: string };
 type Danger = { device: Device; action: 'STOP_MONITORING' | 'UNBIND_DEVICE' };
 
 const states: Record<string, string> = {
@@ -110,7 +111,7 @@ export function App() {
     event.preventDefault(); setBusy(true); setError('');
     try {
       const data = await api('/v1/auth/login', {method: 'POST', body: JSON.stringify({username, password, client: 'browser'})});
-      setSession({username, csrf_token: data.csrf_token}); setPassword('');
+      setSession({username, csrf_token: data.csrf_token, account_id: data.account_id}); setPassword('');
     } catch (issue) { setError((issue as Error).message); }
     finally { setBusy(false); }
   }
@@ -151,7 +152,7 @@ export function App() {
   if (!session) return <main className="login-layout">
     <section className="welcome"><div className="brand"><span className="brand-mark">R</span>RoomGuard</div>
       <div><p className="eyebrow">房间音频监测</p><h1>了解设备状态，<br/>掌握最近确认的信息。</h1>
-        <p>音频保存在监测手机。录音由设备用户主动授权，连接状态与本地采集状态分别显示。</p></div>
+        <p>录音由设备用户主动授权。音频默认保存在采集端，收听端可主动开启本机保存。</p></div>
       <span className="welcome-footer">本地授权 · 私有存档 · 真实状态</span></section>
     <section className="login-panel"><form onSubmit={login}>
       <p className="eyebrow">主控端</p><h2>登录 RoomGuard</h2><p className="muted">查看已配对设备与运行记录。</p>
@@ -160,7 +161,7 @@ export function App() {
       <button className="primary" disabled={busy || checking}>{busy ? '正在验证…' : checking ? '正在检查会话…' : '登录'}</button>
       {error && <p className="error" role="alert">{error}</p>}
       <p className="login-note">首次使用需在服务所在电脑创建账户。</p>
-    </form></section></main>;
+    </form><AudioWorkspace devices={[]}/></section></main>;
 
   return <div className="shell">
     <aside><div className="brand"><span className="brand-mark">R</span>RoomGuard</div><p className="eyebrow">主控工作台</p>
@@ -172,6 +173,7 @@ export function App() {
       }}>退出登录</button></div></aside>
     <main className="workspace"><header><div><p className="eyebrow">ROOMGUARD / 设备与状态</p><h1>{tab === 'events' ? '异常事件' : tab === 'pairing' ? '配对设备' : '设备概览'}</h1></div>
       <span className="service-tag">{stale ? '服务连接异常' : '已登录主控端'}</span></header>
+      <AudioWorkspace key={session.account_id} devices={devices} csrf={session.csrf_token} owner={'account:' + session.account_id}/>
       <div aria-live="polite">{error && <div className="banner error">{error}<button onClick={() => setError('')} aria-label="关闭错误提示">×</button></div>}
         {notice && <div className="banner">{notice}<button onClick={() => setNotice('')} aria-label="关闭通知">×</button></div>}
         {command && <div className="banner">{commandStates[command.status] || command.status}{command.failure_reason ? ` · ${command.failure_reason}` : ''}</div>}</div>
@@ -183,7 +185,7 @@ export function App() {
             <span className={`badge ${!stale && device.actual_is_current ? 'fresh' : 'unknown'}`}>{states[stale ? 'UNKNOWN' : device.state] || '状态未知'}</span>
             <dl><div><dt>最近设备报告</dt><dd>{when(device.last_received_at)}</dd></div>
               <div><dt>本地存档</dt><dd>{device.actual_is_current && !stale ? storageStates[device.last_report?.storage || 'UNKNOWN'] : '当前状态未确认'}</dd></div>
-              <div><dt>实时收听</dt><dd>尚未开始</dd></div></dl>
+              <div><dt>实时收听</dt><dd>在上方收听区选择音源</dd></div></dl>
             {device.last_report?.error && <p className="device-error">最近设备错误 · {device.last_report.error}</p>}
             <div className="actions"><button disabled={busy} onClick={() => issueCommand(device,'QUERY_STATUS')}>查询状态</button>
               <button disabled={busy || stale || !device.actual_is_current || !device.capture_session_id || !['CAPTURING','INTERRUPTED'].includes(device.last_report?.capture || '')}
@@ -191,7 +193,7 @@ export function App() {
             <div className="danger-actions"><button disabled={busy || stale || !device.actual_is_current || !device.capture_session_id} onClick={() => setDanger({device,action:'STOP_MONITORING'})}>停止监测</button>
               <button disabled={busy} onClick={() => setDanger({device,action:'UNBIND_DEVICE'})}>解除配对</button></div>
           </article>)}</section>}
-        <section className="footnote"><h3>采集与收听独立</h3><p>结束播放不会停止监测手机的本地存档。实时收听功能尚未启用，当前不显示收听成功或播放动画。</p></section></>}
+        <section className="footnote"><h3>采集与收听独立</h3><p>使用上方收听区选择当前音源。结束本端播放不停止采集端存档，也不结束其他收听端。只有实际音频进入播放处理器后才显示正在收听。</p></section></>}
       {tab === 'pairing' && <section className="pair-panel"><p className="eyebrow">设备本地确认</p><h2>添加监测手机</h2><p>生成一次性配对材料，在已登录同一账户的手机上输入，并由设备用户确认。</p>
         <button className="primary" disabled={busy} onClick={async () => {
           setBusy(true); setError(''); try { setPairing(await api('/v1/pairings', {method:'POST'})); }

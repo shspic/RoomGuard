@@ -1,0 +1,5 @@
+RoomGuard Android 调试原型
+
+使用 OkHttp 4.12.0、Okio 3.6.0、Kotlin 标准库与 AndroidX，相关 Apache-2.0 许可保存在同目录。
+Flutter/Dart 的许可保存在应用内 Flutter NOTICES.Z，OkHttp public suffix 数据许可另由依赖原样携带。
+本项目未复制 Dimowner 或 Fossify 的录音实现。

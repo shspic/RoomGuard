@@ -6,6 +6,7 @@ import os
 class Settings:
     database_url: str = "sqlite:///.data/roomguard.db"
     production: bool = False
+    personal_https: bool = False
     trusted_origins: tuple[str, ...] = (
         "http://127.0.0.1:8000", "http://localhost:8000",
         "http://127.0.0.1:5173", "http://localhost:5173",
@@ -17,6 +18,8 @@ class Settings:
     command_seconds: int = 30
 
     def validate(self) -> None:
+        if self.personal_https and any(not origin.startswith('https://') for origin in self.trusted_origins):
+            raise ValueError('私网 HTTPS 模式需要明确配置 HTTPS 主控来源')
         if self.production:
             if not self.database_url.startswith("postgresql+psycopg://"):
                 raise ValueError("生产模式需要 PostgreSQL，SQLite 只用于开发与测试")
@@ -35,6 +38,7 @@ class Settings:
         settings = cls(
             database_url=os.environ.get("ROOMGUARD_DATABASE_URL", cls.database_url),
             production=os.environ.get("ROOMGUARD_PRODUCTION", "0") == "1",
+            personal_https=os.environ.get("ROOMGUARD_PERSONAL_HTTPS", "0") == "1",
             trusted_origins=tuple(x.strip() for x in origins.split(",") if x.strip())
             if origins is not None else cls.trusted_origins,
         )

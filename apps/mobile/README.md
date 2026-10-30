@@ -1,5 +1,13 @@
 # RoomGuard 移动端
 
+2026-10-30 当前入口为 `lib/android_main.dart`，优先 Android 与 Windows。Android 已真实构建 arm64 调试 APK，最低 API 26；手机安装、麦克风、扬声器、锁屏和跨互联网仍待验证。完整操作见 [Android 与 Windows 首期运行说明](../../DocuS/Android与Windows首期运行说明.MD)，构建入口为根目录 `tools/build_android.ps1`。不触发 Actions、不启用付费，iOS 工程和既有 IPA 冻结。
+
+Android 原生模块位于 `android/app/src/main/kotlin/com/roomguard/roomguard`。`MainActivity` 只桥接显式授权、启停、状态和导出，`GuardAudioService` 持有麦克风或远端播放的前台服务，`AudioArchive` 管理五分钟加密存档与 SQLite 索引。界面提供仅录自身、配对采集端和远端收听角色；源端没有选择其他音源的控件。必须本人主动许可和开始，保留系统指示、运行通知及停止入口。应用重启或设备重启不自动启麦。
+
+本轮 Dart analyze 无问题，Flutter 14 项检查通过；Kotlin/Android 已真实编译。这些不是硬件测试。Web 和服务器的独立审查没有覆盖 Android 原生安全与长稳验收，完整产品放行仍未完成。
+
+以下为 2026-10-18 iOS 历史入口与说明，保留其待验证边界。
+
 当前优先 iPhone 14 Pro Max / iOS 18.1 本机音频原型。2026-10-18 [首次云构建](https://github.com/shspic/RoomGuard/actions/runs/39087894981)已通过 Swift/AVFoundation 的真实 iphoneos Release 编译，未签名 IPA 已下载校验。签名、安装和真实录音仍待验证。
 
 原型入口是 `lib/monitor_main.dart`，旧业务主控 `lib/main.dart` 保留。云构建明确选择原型入口，不以业务主控页面作为录音验收。
