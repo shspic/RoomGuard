@@ -4,7 +4,7 @@
 
 **0.9.4+13 · 私网测试版**。本仓库提供源代码、测试及 Web 构建文件。请自行构建手机应用。Android 与 Windows 为首测组合，实际账号全流程、跨网采录、iOS 编译和长时后台运行仍需验证。
 
-[操作手册](DocuS/发布准备与操作手册.MD) · [功能地图](DocuS/产品功能地图.MD) · [后端部署与测试](backend/README.md) · [iOS 构建与签名](mobile/ios/README.md)
+[后端部署与测试](backend/README.md) · [iOS 构建与签名](mobile/ios/README.md)
 
 ## 启动与构建
 
@@ -25,10 +25,6 @@ flutter build apk --debug --no-pub --target=lib/live_main.dart --build-name=0.9.
 ~~~
 
 调试包生成于 `mobile/build/app/outputs/flutter-apk/app-debug.apk`。默认 Flutter 入口和 [Web 离线页面](web/index.html)用于演示。
-
-## 架构与接口
-
-[身份与配对](DocuS/架构明细/身份与配对.md) · [音频与状态](DocuS/架构明细/音频与状态.md) · [分析与授权](DocuS/架构明细/分析与授权.md)
 
 ## 注册与登录
 

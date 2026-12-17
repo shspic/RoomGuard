@@ -25,7 +25,7 @@ $env:ROOMGUARD_WIDGET_ONLY = '0'
 .\.venv\Scripts\python.exe -B -X utf8 -m pytest -v -s --tb=short --maxfail=2 tests/test_connected.py
 ```
 
-[联调夹具](tests/test_connected.py)建立新临时库和只监听回环地址的 HTTPS 服务。浏览器和 Dart 端只为当轮信任临时公钥或证书。测试自动完成，不输出测试密码或验证码。截图放在 DocuN/evidence/S008 对应的新目录。限制外部收件人，测试中不调用真实通道。未设置 `ROOMGUARD_FLOW_OUT` 时常规 pytest 会跳过这项，不能将跳过当通过。Flutter 网络请求走真实接口，Android 通道使用测试替身。
+[联调夹具](tests/test_connected.py)建立新临时库和只监听回环地址的 HTTPS 服务。浏览器和 Dart 端只为当轮信任临时公钥或证书。测试自动完成，不输出测试密码或验证码。截图保存在本轮测试输出目录。限制外部收件人，测试中不调用真实通道。未设置 `ROOMGUARD_FLOW_OUT` 时常规 pytest 会跳过这项，不能将跳过当通过。Flutter 网络请求走真实接口，Android 通道使用测试替身。
 
 ## 复核 S010 至 S013
 
@@ -46,7 +46,7 @@ $env:ROOMGUARD_MEDIA_TEST = 'archive'
 .\.venv\Scripts\python.exe -B -X utf8 -m pytest -v -s --tb=short tests/test_stream.py
 ```
 
-[服务测试](tests/test_media.py)实测四个收听连接和第五端拒绝。[媒体联调](tests/test_stream.py)启动 [Dart 发送程序](../mobile/tool/check_publisher.dart)与 [Chrome 检查](tests/stream.cjs)。full 使用两路合成音源和浏览器模拟麦克风，截图保存在 DocuN/evidence/S013 下当次新目录。archive 加速写入 13 段并复读，模拟配额不足。未指定输出目录会跳过相应的浏览器联调。没有输出设备时仅测试脚本选用 Chrome 静默音频输出。现场听感、真机和网络切换仍需实测。
+[服务测试](tests/test_media.py)实测四个收听连接和第五端拒绝。[媒体联调](tests/test_stream.py)启动 [Dart 发送程序](../mobile/tool/check_publisher.dart)与 [Chrome 检查](tests/stream.cjs)。full 使用两路合成音源和浏览器模拟麦克风，截图保存在本轮测试输出目录。archive 加速写入 13 段并复读，模拟配额不足。未指定输出目录会跳过相应的浏览器联调。没有输出设备时仅测试脚本选用 Chrome 静默音频输出。现场听感、真机和网络切换仍需实测。
 
 ## 未接实收通道时在私网做手机测试
 
@@ -118,7 +118,7 @@ $env:ROOMGUARD_LAB_ORIGIN = Read-Host '本次私网 HTTPS 来源，不带路径�
 - 入口为单进程、回环 8765、Windows SelectorEventLoop、websockets-sansio，关闭压缩，WSS 消息上限 4096 字节。票据与四端名额在进程内维护，勿使用多 worker 或轮询到不同实例。代理要求同上。私网转发在 Windows 终止 WSS，直连模式由 WSS 传递信令。单次取件及获准分析可短时处理明文音频，服务端不设原声历史库。
 - 收听按钮报手机未开放时，在原手机核对当前账号、角色、麦克风采集及「允许本次传输」。排查时先看最后报告时间。登录、重连、刷新均不能开麦。
 - 能登录却连不上 WSS，核实私网证书、代理升级、来源、会话和设备时钟。满额会明确提示，结束一个主控后重新申请。改密、退出全部、解绑或切换角色后须核对原机授权。不要重复用先前票据。
-- 收到有效静音帧说明仍有输入。已有接收时间但无播放处理，查 Windows 输出设备、浏览器静音和页面播放权限。接收时间也停止时查手机发送状态和网络。换流后须手动重新连接。参见[帧协议、错误及保存边界](../DocuS/架构明细/音频与状态.md)。
+- 收到有效静音帧说明仍有输入。已有接收时间但无播放处理，查 Windows 输出设备、浏览器静音和页面播放权限。接收时间也停止时查手机发送状态和网络。换流后须手动重新连接。
 
 浏览器经可信的私网 HTTPS 入口访问根路径，手机填写同一个来源。反向代理保留 Origin，关闭请求体、凭据及查询串记录。主控仅提供根页、脚本和样式，不能双击 HTML 登录。若只运行 API，可使用 `app.main:create_app`。未获授权不得对外提供测试收信盒、临时证书或测试账号。
 
@@ -144,7 +144,7 @@ $env:ROOMGUARD_LAB_ORIGIN = Read-Host '本次私网 HTTPS 来源，不带路径�
 
 ## G05 至 G09
 
-[部署及操作](../DocuS/发布准备与操作手册.MD)说明可选 speech 依赖、DPAPI 存放处和恢复边界。[状态及回执](../DocuS/架构明细/音频与状态.md)列出路径、投递、过期与时序。[分析契约](../DocuS/架构明细/分析与授权.md)列出模型验证和按用途授权。临时库复核仍使用上述回环环境。每条命令以实际通过、失败或跳过为准。
+临时库复核仍使用上述回环环境。每条命令以实际通过、失败或跳过为准。
 
 ```powershell
 .\.venv\Scripts\python.exe -B -X utf8 -m pytest -v -s --tb=short tests/test_operations.py tests/test_analysis.py
@@ -156,4 +156,4 @@ $env:ROOMGUARD_CANDIDATE_OUT = 'repeat-' + [guid]::NewGuid().ToString('N')
 
 ## 边界
 
-[身份契约](../DocuS/架构明细/身份与配对.md)列出当前及后续职责。测试不证明真实送达、生产配置、终端权限或跨网媒体行为。不要把当前版本暴露到公网或用于真实住户监测。
+测试不证明真实送达、生产配置、终端权限或跨网媒体行为。不要把当前版本暴露到公网或用于真实住户监测。

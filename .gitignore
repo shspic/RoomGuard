@@ -13,3 +13,8 @@ __pycache__/
 # 本地运行数据
 backend/.local/
 web/node_modules/
+
+# 仅留在本机的项目文档和核验资料
+/DocuN/
+/DocuS/
+/DocuX/
