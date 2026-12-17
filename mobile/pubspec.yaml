@@ -1,0 +1,22 @@
+name: roomguard_monitor
+description: RoomGuard 手机监测端交互样例
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.14.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: 1.13.0
+  flutter_webrtc: 1.8.0
+  crypto: 3.0.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 6.0.0
+
+flutter:
+  uses-material-design: true

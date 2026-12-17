@@ -1,0 +1,105 @@
+// 使用匿名管道从测试夹具接收一次性输入，浏览器只能访问同源正式接口。
+const {chromium}=require('playwright-core')
+const {createInterface}=require('node:readline')
+const assert=require('node:assert/strict')
+const lines=createInterface({input:process.stdin})[Symbol.asyncIterator]()
+const receive=async()=>JSON.parse((await lines.next()).value)
+async function ask(action){
+  console.log(action)
+  const response=await receive()
+  if(!response.ok)throw Error('夹具拒绝')
+  return response.value
+}
+let step='启动'
+async function main(){
+  const cfg=await receive()
+  const browser=await chromium.launch({channel:'chrome',headless:true,
+    args:['--ignore-certificate-errors-spki-list='+cfg.pin]})
+  try {
+    const context=await browser.newContext({locale:'zh-CN',viewport:{width:1366,height:830}})
+    const page=await context.newPage()
+    page.setDefaultTimeout(6500)
+    const errors=[]
+    page.on('pageerror',()=>errors.push('页面脚本异常'))
+    await context.route('**/*',route=>{
+      if(new URL(route.request().url()).origin===cfg.url)return route.continue()
+      errors.push('非本地请求')
+      return route.abort()
+    })
+    const button=name=>page.getByRole('button',{name,exact:true})
+    const click=async name=>{step='点击'+name;await button(name).click()}
+    const fill=async(name,value)=>{step='填写'+name;await page.getByLabel(name,{exact:true}).fill(value)}
+    const see=async text=>{step='核对'+text;await page.getByText(text,{exact:false}).first().waitFor()}
+    const proof=async label=>{
+      await click('获取验证码');await see('请求已受理')
+      assert(await page.getByRole('button',{name:/^\d+ 秒后重发$/}).isDisabled())
+      await save('code-'+(await page.getByText('手机号',{exact:true}).getAttribute('aria-pressed')==='true'?'phone':'email')+'-'+label)
+      await fill(label,await ask('mail'))
+    }
+    const save=async name=>page.screenshot({path:cfg.out+'/'+name+'.png',fullPage:true})
+    const logout=async()=>{
+      await click('账号安全');await click('退出全部会话');await click('确认');await see('已退出全部会话')
+    }
+    await page.goto(cfg.url)
+    assert.equal(await page.title(),'RoomGuard')
+    await button('注册账号').waitFor()
+    await save('login')
+    await click('注册账号');await fill('邮箱地址',cfg.email);await proof('注册验证码')
+    await fill('设置新密码',cfg.password);await click('确认注册');await see('已注册')
+    await fill('密码',cfg.password);await click('登录');await see('暂无已配对设备')
+    const cookies=await context.cookies()
+    assert(cookies.length===1&&cookies[0].secure&&cookies[0].httpOnly&&cookies[0].sameSite==='Strict')
+    assert(!await button('管理员').count())
+    await ask('pair')
+    await click('刷新');await see('暂无已配对设备')
+    await ask('confirm')
+    await click('刷新');await see('测试房间');await see('尚无设备报告')
+    await ask('report')
+    await click('刷新');await see('已停止')
+    await save('report')
+    await ask('controller')
+    await click('刷新');await see('Android · 主控 · 未知')
+    await ask('monitor')
+    await click('刷新');await see('Android · 监测端 · 未知')
+    await click('账号安全');await fill('当前密码',cfg.next);await fill('新密码',cfg.next)
+    await click('保存新密码');await see('当前密码不正确')
+    await fill('当前密码',cfg.password);await click('保存新密码');await see('密码已更新')
+    await ask('change')
+    // 状态通道收到撤销通知后会卸载主控，直接核对自动退出。
+    await see('登录已失效')
+    assert.equal(await button('刷新').count(),0)
+    await click('验证码登录');await fill('邮箱地址',cfg.email);await proof('登录验证码')
+    await click('登录');await see('测试房间')
+    await click('解除配对');await click('取消');await see('测试房间')
+    await click('解除配对');await fill('远程解绑 · 当前密码',cfg.changed);await click('确认');await see('已解除配对')
+    await ask('unbound')
+    await logout()
+    await ask('revoked')
+    await click('忘记密码');await fill('邮箱地址',cfg.email);await proof('找回专用验证码')
+    await fill('设置新密码',cfg.next);await click('重置密码');await see('已重置密码')
+    await ask('reset')
+    await click('手机号');await click('注册账号')
+    await fill('手机号码',cfg.phone);await proof('注册验证码');await fill('设置新密码',cfg.password)
+    await click('确认注册');await see('已注册')
+    await fill('密码',cfg.password);await click('登录');await see('暂无已配对设备')
+    await logout()
+    await ask('admin')
+    await click('手机号');await click('验证码登录');await fill('手机号码',cfg.phone);await proof('登录验证码')
+    await click('登录');await see('暂无已配对设备')
+    await click('管理员');await click('停用账号');await click('确认');await see('已停用')
+    await ask('disabled')
+    await click('启用账号');await click('确认');await see('已启用')
+    await click('创建邀请码');await see('仅展示一次');await click('隐藏')
+    await click('撤销邀请码');await click('确认');await see('已撤销')
+    await save('admin')
+    await logout()
+    await click('手机号');await click('忘记密码');await fill('手机号码',cfg.phone)
+    await proof('找回专用验证码');await fill('设置新密码',cfg.next);await click('重置密码');await see('已重置密码')
+    await fill('密码',cfg.next);await click('登录');await see('暂无已配对设备')
+    await logout()
+    assert(!errors.length)
+    assert(await page.evaluate(()=>!document.cookie && !sessionStorage.length && Object.keys(localStorage).every(k=>k==='roomguard.installation')))
+    console.log('finished '+browser.version())
+  } finally {await browser.close()}
+}
+main().catch(()=>{console.log('failed '+step);process.exitCode=1}).finally(()=>process.stdin.destroy())

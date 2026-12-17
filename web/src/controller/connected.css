@@ -1,0 +1,43 @@
+.connected fieldset { border:none; margin:0; min-inline-size:0; }
+.connected .rg-list span,.connected .rg-detail { min-width:0; }
+.connected .rg-control { overflow-wrap:anywhere; }
+.connected .rg-detail button { align-self:flex-start; }
+.connected .rg-entry { font-variant-numeric:tabular-nums; }
+.connected .rg-report {grid-template-columns:repeat(4,minmax(0,1fr));text-align:center}
+.connected .rg-report strong {font-size:.95rem}
+.connected .listen-panel,.connected .record-row {display:grid;gap:10px;min-width:0}
+.connected .listen-panel>button {justify-self:start}
+.connected .listen-panel meter,.connected audio {width:100%}
+.connected .archive-toggle {display:flex;align-items:center;cursor:pointer}
+.connected .archive-toggle input {width:18px;height:18px;accent-color:var(--green)}
+.connected .recordings summary {cursor:pointer;color:var(--green);padding-block:10px}
+.connected .recordings details {border-block:1px solid var(--rule)}
+.connected .recordings details form {padding-bottom:14px}
+.connected .record-row {border-top:1px solid var(--rule);padding-top:18px}
+.connected .filters label {flex:1 1 200px;min-width:0}
+.connected .filters select {max-width:100%;background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:12px}
+.connected .rg-list button>span {overflow-wrap:anywhere}
+.connected .open-picker {display:none}
+.connected dialog.rg-list .icon {width:auto}
+.connected .listen-panel meter {accent-color:var(--green)}
+@media (max-width:1150px){.connected .rg-report {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1010px){
+  .connected .rg-devices {grid-template-columns:minmax(0,1fr);gap:12px}
+  .connected .wide-devices {display:none}
+  .connected .open-picker {display:inline-flex;justify-content:flex-start}
+  .connected .open-picker svg:last-child {margin-left:auto}
+}
+@media (max-width:760px){.connected .rg-shell nav {flex-wrap:wrap}.connected .rg-content{min-width:0}}
+@media (max-width:760px) {
+  .connected .welcome { display:none; }
+  .connected .rg-control { margin-inline-start:auto; }
+}
+
+.connected .rg-operations {min-width:0;border-block:1px solid var(--rule);padding:14px 0;overflow-wrap:anywhere}
+.connected .rg-operations summary {cursor:pointer;color:var(--green);padding:6px 0}
+.connected .rg-operations input {min-width:0;max-width:100%;box-sizing:border-box}
+.connected .rg-evidence {display:grid;gap:10px;max-height:22rem;overflow:auto;overscroll-behavior:contain}
+.connected .rg-evidence button {text-align:start;white-space:normal}
+.connected .rg-operations .rg-row {flex-wrap:wrap}
+.connected .rg-operations .filters label {flex-basis:220px}
+.connected .rg-operations small {line-height:1.6;color:var(--muted)}

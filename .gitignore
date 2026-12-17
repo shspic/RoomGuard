@@ -1,0 +1,15 @@
+# 本机凭据、依赖与缓存
+.env
+.env.*
+!.env.example
+.venv/
+.uv-cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+*.egg-info/
+
+# 本地运行数据
+backend/.local/
+web/node_modules/
