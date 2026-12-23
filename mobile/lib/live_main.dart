@@ -69,6 +69,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool disposing = false;
   Json? fleet;
   final exchanges = <String, Json>{};
+  final playbackLease = PlaybackLease();
   bool enrolled = false, eraseAllowed = false;
   bool needsProof = false;
   static const fixedHost = String.fromEnvironment('ROOMGUARD_ORIGIN');
@@ -147,6 +148,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             updated['stopping'] == true) {
           closeTransfer();
         }
+        if (playbackLease.clip != null &&
+            status['playing'] == playbackLease.clip &&
+            updated['playing'] != playbackLease.clip) {
+          playbackLease.cancel();
+        }
         listener?.observe(updated);
         if (updated['locked'] == true && !locked) {
           unawaited(endListening());
@@ -181,6 +187,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && playbackLease.clip != null) {
+      unawaited(stopFetched());
+    }
     if (state == AppLifecycleState.resumed) {
       unawaited(poll());
       unawaited(refresh());
@@ -197,6 +206,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     closeTransfer();
     WidgetsBinding.instance.removeObserver(this);
     ticker.cancel();
+    playbackLease.cancel();
     api?.close();
     name.dispose();
     old.dispose();
@@ -296,6 +306,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       commands.clear();
       reminders.clear();
       resetErase();
+      playbackLease.cancel();
       exchanges.clear();
       if (bound['role_version'] != null) {
         await bridge.invokeMethod<void>('stopPlayback');
@@ -647,6 +658,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   void resetDevice() {
+    playbackLease.cancel();
     exchanges.clear();
     resetErase();
     needsProof = false;
@@ -833,6 +845,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<void> listen(Json row) async {
+    playbackLease.cancel();
     await bridge.invokeMethod<void>('stopPlayback');
     if (!mounted) return;
     if (listener?.enabled == true &&
@@ -869,7 +882,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     );
   }
 
+  void playbackExpired() {
+    unawaited(stopFetched());
+    if (mounted && !disposing) setState(() => note = '取件授权失效或连接中断，已停止回听。');
+  }
+
   Future<void> openArchive(String kind, [Json? source]) async {
+    if (playbackLease.clip != null) await stopFetched();
+    if (!mounted) return;
     if (listener?.enabled == true) {
       if (!await ask(context, '结束收听，打开录音库？', '当前收听会结束，副本将封存。', '结束并打开')) return;
       await endListening();

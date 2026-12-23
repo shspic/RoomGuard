@@ -161,6 +161,7 @@ extension _Fleet on _HomeState {
           (!chief &&
               access(state['self'], id)?['revision'] != job['revision'])) {
         if (job['purpose'] == 'history') {
+          playbackLease.cancel();
           await bridge.invokeMethod<void>('stopPlayback');
         }
         exchanges.remove(id);
@@ -227,16 +228,21 @@ extension _Fleet on _HomeState {
           scope['device'] != snapshot['device']) {
         return;
       }
-      final result = await bridge.invokeMethod<String>('eraseResult', {
-        ...snapshot,
-        'command': job['id'],
-        'clip': job['clip'],
-        'version': job['version'],
-      });
+      final receipt = await bridge.invokeMapMethod<String, dynamic>(
+        'eraseResult',
+        {
+          ...snapshot,
+          'command': job['id'],
+          'clip': job['clip'],
+          'version': job['version'],
+        },
+      );
+      final result = receipt?['result'];
       if (result != 'success' && result != 'failed') continue;
       await client.mediaRequest('fleet/result', {
         'id': job['id'],
         'result': result,
+        'completed_ms': receipt?['completed_ms'],
       });
       if (result == 'success') indexed.remove(job['clip']);
     }
@@ -317,6 +323,7 @@ extension _Fleet on _HomeState {
       };
       await api!.mediaRequest('fleet/received', command);
       final go = await api!.mediaRequest('fleet/execute', command);
+      int? completed;
       String outcome = 'failed';
       if (eraseAllowed &&
           mounted &&
@@ -325,14 +332,19 @@ extension _Fleet on _HomeState {
           go['clip'] == row['id'] &&
           go['version'] == clipVersion(row)) {
         try {
-          final removed = await bridge.invokeMethod<bool>('remoteErase', {
-            ...snapshot,
-            ...row,
-            'command': job['id'],
-            'version': job['version'],
-            'expires': DateTime.parse(go['expires_at']).millisecondsSinceEpoch,
-          });
-          outcome = removed == true ? 'success' : 'unknown';
+          final receipt = await bridge.invokeMapMethod<String, dynamic>(
+            'remoteErase',
+            {
+              ...snapshot,
+              ...row,
+              'command': job['id'],
+              'version': job['version'],
+              'expires': DateTime.parse(go['expires_at'])
+                  .millisecondsSinceEpoch,
+            },
+          );
+          outcome = receipt?['result'] as String? ?? 'unknown';
+          completed = receipt?['completed_ms'] as int?;
         } on PlatformException {
           outcome = 'unknown';
         }
@@ -340,6 +352,7 @@ extension _Fleet on _HomeState {
       await api!.mediaRequest('fleet/result', {
         'id': go['id'],
         'result': outcome,
+        'completed_ms': completed,
       });
       if (outcome == 'success') {
         indexed.remove(job['clip']);
@@ -592,6 +605,40 @@ extension _Fleet on _HomeState {
     await sync();
   }
 
+  Future<void> checkReceipts() async {
+    final input = await fields('只读查询原机删除回执', ['命令号，留空查最近 50 条'], hidden: false);
+    if (input == null || !mounted || !chief) return;
+    final id = input.single.trim();
+    final suffix = id.isEmpty
+        ? ''
+        : '?command_id=${Uri.encodeQueryComponent(id)}';
+    final data = await api!.mediaRequest('fleet/receipts$suffix');
+    if (!mounted || !chief) return;
+    final results = (data['items'] as List).cast<Json>();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('删除回执 · 只读'),
+        children: [
+          if (results.isEmpty) const ListTile(title: Text('未找到对应命令')),
+          for (final row in results)
+            ListTile(
+              title: Text(
+                '${row["name"]} · ${eraseState(row["state"])}${row["reason"] == "late" ? " · 迟到回执" : ""}',
+              ),
+              subtitle: SelectableText(
+                '命令 ${row["id"]}\n片段 ${row["clip"]}\n发送 ${stamp(row["sent_at"])} · 期限 ${stamp(row["expires_at"])}\n原机完成 ${row["completed_ms"] == null ? "未知" : stamp(row["completed_ms"])} · 服务记录 ${stamp(row["closed_at"])}',
+              ),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> remoteArchive(Json source) async {
     String before = '';
     while (mounted) {
@@ -671,6 +718,7 @@ extension _Fleet on _HomeState {
   }
 
   String eraseState(dynamic state) => switch (state) {
+    'success' => '原机确认已删除',
     'sent' => '已发送，待原机接收',
     'received' => '原机已接收',
     'running' => '执行中',
@@ -737,6 +785,11 @@ extension _Fleet on _HomeState {
           title: const Text('允许主控逐段删除'),
           subtitle: const Text('限本次运行、原机在线且已封存的文件'),
           onChanged: (v) => perform(() => consent(v)),
+        ),
+      if (chief)
+        TextButton(
+          onPressed: () => perform(checkReceipts),
+          child: const Text('查询删除回执'),
         ),
       if (chief)
         ExpansionTile(

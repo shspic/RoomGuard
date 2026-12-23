@@ -5,6 +5,61 @@ import 'dart:typed_data';
 
 typedef Json = Map<String, dynamic>;
 
+// 历史回听的权限独立续期。断网、服务无响应或异步旧请求都不能延长授权。
+class PlaybackLease {
+  Timer? _renew, _deadline, _expiry;
+  int _round = 0;
+  String? clip;
+
+  void cancel() {
+    _round++;
+    clip = null;
+    _renew?.cancel();
+    _deadline?.cancel();
+    _expiry?.cancel();
+  }
+
+  void start(
+    String id,
+    Duration remaining,
+    Future<void> Function() check,
+    void Function() stop,
+  ) {
+    cancel();
+    final generation = _round;
+    clip = id;
+    void end() {
+      if (_round != generation) return;
+      cancel();
+      stop();
+    }
+
+    const max = Duration(seconds: 3);
+    _deadline = Timer(max, end);
+    _expiry = Timer(remaining, end);
+    bool pending = false;
+    _renew = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (pending) return;
+      pending = true;
+      final elapsed = Stopwatch()..start();
+      try {
+        await check();
+        if (_round != generation) return;
+        if (elapsed.elapsed >= max) {
+          end();
+          return;
+        }
+        _deadline?.cancel();
+        _deadline = Timer(max - elapsed.elapsed, end);
+      } catch (_) {
+        end();
+      } finally {
+        pending = false;
+      }
+    });
+  }
+}
+
 // 握手只向登录时选定的 HTTPS 来源提交身份，拒绝跟随跳转。
 class _UpgradeClient implements HttpClient {
   _UpgradeClient(this.http, this.origin);

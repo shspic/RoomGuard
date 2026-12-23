@@ -3,7 +3,12 @@ part of '../live_main.dart';
 // 取件只保留短期申请编号和片段索引。音频按本人当次操作逐段取回，播放不建立录音副本。
 extension _Fetched on _HomeState {
   Future<void> stopFetched() async {
-    if (!exchanges.values.any((item) => item['purpose'] == 'history')) return;
+    final wasPlaying = playbackLease.clip != null;
+    playbackLease.cancel();
+    if (!wasPlaying &&
+        !exchanges.values.any((item) => item['purpose'] == 'history')) {
+      return;
+    }
     exchanges.removeWhere((_, item) => item['purpose'] == 'history');
     try {
       await bridge.invokeMethod<void>('stopPlayback');
@@ -104,8 +109,22 @@ extension _Fetched on _HomeState {
         await endListening();
       }
     }
-    final bytes = await api!.readApproved(id, job['id'], clip['id']);
+    final client = api!;
+    final bytes = await client.readApproved(id, job['id'], clip['id']);
     try {
+      Future<void> check() async {
+        if (api != client || locked || exchanges[id]?['id'] != job['id']) {
+          throw ApiError('ended', '本次取件已结束。');
+        }
+        final data = await client.mediaRequest(
+          'devices/$id/reviews/${job["id"]}',
+        );
+        if (data['id'] != job['id'] || data['complete'] != true) {
+          throw ApiError('ended', '回听授权已失效。');
+        }
+      }
+
+      await check().timeout(const Duration(seconds: 3));
       if (!mounted ||
           locked ||
           scope['role_version'] != args['role_version'] ||
@@ -114,11 +133,25 @@ extension _Fetched on _HomeState {
           DateTime.now().millisecondsSinceEpoch >= job['expires_ms']) {
         return;
       }
+      if (!export) {
+        playbackLease.start(
+          clip['id'],
+          Duration(
+            milliseconds:
+                job['expires_ms'] - DateTime.now().millisecondsSinceEpoch,
+          ),
+          check,
+          playbackExpired,
+        );
+      }
       await bridge.invokeMethod<void>(export ? 'export' : 'play', {
         ...args,
         'received': bytes,
       });
       note = export ? '已写入所选位置。' : '已交给本机播放器。';
+    } catch (_) {
+      if (!export) playbackLease.cancel();
+      rethrow;
     } finally {
       bytes.fillRange(0, bytes.length, 0);
     }
@@ -179,12 +212,15 @@ extension _Fetched on _HomeState {
       ],
       if (status['playing'] != null)
         TextButton(
-          onPressed: () =>
-              perform(() => bridge.invokeMethod<void>('stopPlayback')),
+          onPressed: () => perform(() async {
+            playbackLease.cancel();
+            await bridge.invokeMethod<void>('stopPlayback');
+          }),
           child: const Text('停止回听'),
         ),
       TextButton(
         onPressed: () => perform(() async {
+          playbackLease.cancel();
           await bridge.invokeMethod<void>('stopPlayback');
           exchanges.remove(id);
           await api!.cancelReview(id, job['id']);

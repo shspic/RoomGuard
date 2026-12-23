@@ -243,6 +243,7 @@ final class LocalArchive {
         id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
         pos INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY(id,pos))
       """)
+    try sql("CREATE TABLE IF NOT EXISTS erase_times(command TEXT PRIMARY KEY,completed_ms INTEGER NOT NULL)")
     try sql("CREATE TABLE IF NOT EXISTS erase_log(command TEXT PRIMARY KEY,clip TEXT NOT NULL,version TEXT NOT NULL)")
     try sql("CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, body BLOB NOT NULL)")
   }
@@ -422,6 +423,7 @@ final class LocalArchive {
       guard expiry > clockMS() else { throw LocalFailure.denied }
       try sql("INSERT INTO erase_log VALUES(?,?,?)", [command, id, version])
       try remove(id, source: "monitor")
+      try sql("INSERT INTO erase_times VALUES(?,?)", [command, clockMS()])
       try sql("COMMIT")
     } catch {
       try? sql("ROLLBACK")
@@ -429,7 +431,7 @@ final class LocalArchive {
     }
   }
 
-  func eraseResult(_ id: String, command: String, version: String) throws -> String {
+  func eraseResult(_ id: String, command: String, version: String) throws -> Fields {
     var result = "unknown"
     try sql("""
       SELECT EXISTS(SELECT 1 FROM erase_log WHERE command=? AND clip=? AND version=?),
@@ -441,7 +443,13 @@ final class LocalArchive {
         if applied && !present && sqlite3_column_int(row, 2) == 0 { result = "success" }
         if !applied && present { result = "failed" }
       }
-    return result
+    var receipt: Fields = ["result": result]
+    if result == "success" {
+      try sql("SELECT completed_ms FROM erase_times WHERE command=?", [command]) { row in
+        receipt["completed_ms"] = Int(sqlite3_column_int64(row, 0))
+      }
+    }
+    return receipt
   }
 
   func remove(_ id: String, source: String) throws {

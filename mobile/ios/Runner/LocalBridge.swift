@@ -584,7 +584,7 @@ final class LocalBridge: NSObject, UNUserNotificationCenterDelegate, UIDocumentP
             !["writing","damaged"].contains(clip.state), expiry > clockMS() else { throw LocalFailure.denied }
       let command = try identifier(args["command"])
       try archive.remoteRemove(id, command: command, version: version, expiry: expiry)
-      return try archive.eraseResult(id, command: command, version: version) == "success"
+      return try archive.eraseResult(id, command: command, version: version)
     case "clips", "delete":
       let owner = try Vault.verified(args)
       let source = try Vault.source(args)
