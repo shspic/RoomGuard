@@ -2,6 +2,12 @@ part of '../live_main.dart';
 
 // 取件只保留短期申请编号和片段索引。音频按本人当次操作逐段取回，播放不建立录音副本。
 extension _Fetched on _HomeState {
+  Future<void> stopHistoryPlayer() async {
+    // 原生停播成功后才解除续期保护。切片时保留原机批准的取件清单。
+    await bridge.invokeMethod<void>('stopPlayback');
+    playbackLease.cancel();
+  }
+
   Future<void> stopFetched() async {
     final wasPlaying = playbackLease.clip != null;
     playbackLease.cancel();
@@ -108,6 +114,8 @@ extension _Fetched on _HomeState {
         if (!await confirm('切换到历史回听？', '将封存当前副本并结束实时收听。', '确认')) return;
         await endListening();
       }
+      if (playbackLease.clip != null) await stopHistoryPlayer();
+      if (!mounted || locked || exchanges[id]?['id'] != job['id']) return;
     }
     final client = api!;
     final bytes = await client.readApproved(id, job['id'], clip['id']);
@@ -134,6 +142,10 @@ extension _Fetched on _HomeState {
         return;
       }
       if (!export) {
+        if (WidgetsBinding.instance.lifecycleState !=
+            AppLifecycleState.resumed) {
+          return;
+        }
         playbackLease.start(
           clip['id'],
           Duration(
@@ -150,7 +162,9 @@ extension _Fetched on _HomeState {
       });
       note = export ? '已写入所选位置。' : '已交给本机播放器。';
     } catch (_) {
-      if (!export) playbackLease.cancel();
+      if (!export && playbackLease.clip == clip['id']) {
+        await stopHistoryPlayer();
+      }
       rethrow;
     } finally {
       bytes.fillRange(0, bytes.length, 0);
@@ -212,16 +226,12 @@ extension _Fetched on _HomeState {
       ],
       if (status['playing'] != null)
         TextButton(
-          onPressed: () => perform(() async {
-            playbackLease.cancel();
-            await bridge.invokeMethod<void>('stopPlayback');
-          }),
+          onPressed: () => perform(stopHistoryPlayer),
           child: const Text('停止回听'),
         ),
       TextButton(
         onPressed: () => perform(() async {
-          playbackLease.cancel();
-          await bridge.invokeMethod<void>('stopPlayback');
+          await stopHistoryPlayer();
           exchanges.remove(id);
           await api!.cancelReview(id, job['id']);
         }),
