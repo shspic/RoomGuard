@@ -1,0 +1,60 @@
+name: RoomGuard iOS
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: '固定公开 HTTPS 来源，不得填写令牌、路径或个人信息'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  unsigned:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            mobile
+      - name: 核对构建来源与 Flutter 版本
+        run: |
+          set -eu
+          git clone --quiet --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = '7ba05ddf9b7af365a5d690bd7c42718d74a17a75'
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          xcodebuild -version
+          pod --version
+      - name: 检查工程并构建未签名应用
+        env:
+          RG_ORIGIN: ${{ inputs.origin }}
+          FLUTTER_SUPPRESS_ANALYTICS: 'true'
+        run: |
+          set -eu
+          [[ "$RG_ORIGIN" =~ ^https://([a-z0-9-]+\.)+[a-z]{2,63}$ ]] || exit 2
+          flutter --version
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub lib/live_main.dart
+          flutter build ios --release --no-codesign --no-pub --target lib/live_main.dart --build-name=0.10.0 --build-number=14 --dart-define="ROOMGUARD_ORIGIN=$RG_ORIGIN"
+          test -x build/ios/iphoneos/Runner.app/Runner
+          mkdir -p build/unsigned/Payload
+          ditto build/ios/iphoneos/Runner.app build/unsigned/Payload/Runner.app
+          cd build/unsigned
+          /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' Payload/Runner.app/Info.plist
+          ditto -c -k --keepParent Payload RoomGuard-unsigned.ipa
+          shasum -a 256 RoomGuard-unsigned.ipa > SHA256SUMS
+          echo "$GITHUB_SHA" > SOURCE
+      - uses: actions/upload-artifact@v7.0.0
+        with:
+          name: RoomGuard-ios-unsigned
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            mobile/build/unsigned/RoomGuard-unsigned.ipa
+            mobile/build/unsigned/SHA256SUMS
+            mobile/build/unsigned/SOURCE
