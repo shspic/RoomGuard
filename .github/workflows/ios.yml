@@ -1,0 +1,76 @@
+name: RoomGuard iOS
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      IOS_SOURCE: 2f8dcbd4baf17444ce87acdff63f1a7cd6328074
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      COCOAPODS_DISABLE_STATS: 'true'
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
+    steps:
+      - name: 取出已核对的 iOS 源码
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: ${{ env.IOS_SOURCE }}
+          persist-credentials: false
+      - name: 核对源码、Flutter 与苹果工具链
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$IOS_SOURCE"
+          test "$(git rev-parse 'HEAD^{tree}')" = '5503386f5a1c7db5b4bcd817fb61b91a8d0fb761'
+          git clone --quiet --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = '7ba05ddf9b7af365a5d690bd7c42718d74a17a75'
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          xcodebuild -version
+          pod --version
+      - name: 按锁文件解析依赖并检查正式入口
+        run: |
+          set -eu
+          flutter --version
+          flutter precache --ios
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub lib/live_main.dart
+      - name: 构建真机 Release，首次使用时在手机填写 HTTPS 地址
+        run: |
+          set -eu
+          flutter build ios --release --no-codesign --no-pub --target lib/live_main.dart --build-name=0.10.0 --build-number=14
+      - name: 检查应用并打包未签名 IPA
+        run: |
+          set -eu
+          app=build/ios/iphoneos/Runner.app
+          test -x "$app/Runner"
+          lipo "$app/Runner" -verify_arch arm64
+          plutil -lint "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist"
+          test ! -f "$app/embedded.mobileprovision"
+          mkdir -p build/unsigned/Payload
+          ditto "$app" build/unsigned/Payload/Runner.app
+          cd build/unsigned
+          ditto -c -k --norsrc --keepParent Payload RoomGuard-unsigned.ipa
+          unzip -tq RoomGuard-unsigned.ipa
+          shasum -a 256 RoomGuard-unsigned.ipa > SHA256SUMS
+          cat SHA256SUMS
+          echo "$IOS_SOURCE" > SOURCE
+          echo "$GITHUB_SHA" > WORKFLOW_SOURCE
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: RoomGuard-ios-unsigned
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            mobile/build/unsigned/RoomGuard-unsigned.ipa
+            mobile/build/unsigned/SHA256SUMS
+            mobile/build/unsigned/SOURCE
+            mobile/build/unsigned/WORKFLOW_SOURCE
